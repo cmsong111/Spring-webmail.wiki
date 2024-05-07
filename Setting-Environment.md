@@ -1,6 +1,6 @@
-# 도커 환경 설정
+# 1. 도커 환경 세팅
 
-## 윈도우 환경 설정
+## Windows
 
 ### WSL2 설치
 
@@ -33,15 +33,68 @@
     choco install docker-desktop
    ```
 
-# Apache James
+   실행이 되지 않는다면 재부팅 후 실행한다.
+
+# 2. MariaDB 설치
+
+1. `Doker` 내부에 MariaDB 이미지를 내려받아 실행한다.
+
+   ```shell
+   docker run --detach --name mariadb --env MARIADB_ROOT_PASSWORD=root -p 3306:3306 mariadb:latest
+   ```
+
+   명령어 설명
+
+   - `--detach` : 컨테이너를 백그라운드에서 실행한다.
+   - `--name` : 컨테이너의 이름을 지정한다. (mariadb)
+   - `--env` : 환경변수를 설정한다. (마리아 DB의 root 비밀번호를 설정한다.)
+   - `-p` : 포트를 연결한다. (마리아 DB의 포트는 3306이다.)
+
+2. MariaDB 컨테이너 세팅
+
+   James용 계정 및 데이터베이스를 생성하기 위해 컨테이너의 bash를 실행한다.
+   컨테이너 -> Exec 선택
+
+   ![](./docker_mariadb_exec.png)
+
+   빠른 설치를 위해 APT 서버를 카카오로 변경하고, `Vim`과 `MySQL Client`를 설치한다.
+
+   ```bash
+   sed -i 's/archive.ubuntu.com/mirror.kakao.com/g' /etc/apt/sources.list
+   apt update && apt upgrade -y
+   apt install vim mysql-client -y
+   ```
+
+3. MariaDB 계정 및 데이터베이스 생성
+
+   계속해서 MariaDB 컨테이너 내부에서 mysql 명령어를 사용하여 계정과 데이터베이스를 생성한다.
+
+   `로그인`
+
+   ```bash
+   mysql -u root -p
+   ```
+
+   `계정 생성 및 데이터베이스 생성, 권한 부여`
+
+   ```sql
+   CREATE USER 'test'@'%' IDENTIFIED BY 'test';
+   create database test;
+   grant all privileges on test.* to 'test'@'%';
+   flush privileges;
+   ```
+
+   > Apache James 3.8에서 기본 계정은 `test`이며, 비밀번호는 `test`이다.
+
+# 3. Apache James 설치
 
 James 3.8.1 버전을 사용하여 jpa Tag를 사용하여 DB에 저장하는 방법을 사용한다.
 
-## James Image Pull & Run
+터미널에서 다음 명령어를 실행한다.
 
-```zsh
+```shell
 docker pull apache/james:jpa-3.8.1
-docker run --detach --name james-jpa -p 143:413 -p 25:25 -p 4000:4000 -p 465:465 -p 587:587 -p 80:80 -p 8000:8000 -p 993:993 apache/james:jpa-3.8.1
+docker run --detach --name james-jpa -p 143:143 -p 25:25 -p 4000:4000 -p 465:465 -p 587:587 -p 80:80 -p 8000:8000 -p 993:993 apache/james:jpa-3.8.1
 ```
 
 아마 KeyStore 파일의 부재로 인해 서버가 바로 실행되지 않을 것이다.
@@ -96,40 +149,6 @@ Apache James가 Docker 환경에서 실행되며 IP가 172.17.X.X로 할당되�
 ```xml
 <!-- <authorizedAddresses>127.0.0.0/8</authorizedAddresses> -->
 <authorizedAddresses>127.0.0.0/8, 172.17.0.0/16</authorizedAddresses>
-```
-
-# MariaDB
-
-Doker 환경에서 MariaDB 이미지를 내려받아 실행한다.
-
-```zsh
-docker run --detach --name mariadb --env MARIADB_ROOT_PASSWORD=root -p 3306:3306 mariadb:latest
-```
-
-James용 계정 및 데이터베이스를 생성하기 위해 컨테이너의 bash를 실행한다.
-
-빠른 설치를 위해 카카오 apt mirror를 사용한다.
-Vim과 MySQL Client를 설치한다.
-
-```bash
-sed -i 's/archive.ubuntu.com/mirror.kakao.com/g' /etc/apt/sources.list
-apt update && apt upgrade -y
-apt install vim mysql-client -y
-```
-
-## MariaDB 계정 및 데이터베이스 생성
-
-mysql 명령어를 사용하여 계정과 데이터베이스를 생성한다.
-
-```bash
-mysql -u root -p
-```
-
-```sql
-CREATE USER 'test'@'%' IDENTIFIED BY 'test';
-create database test;
-grant all privileges on test.\* to 'test'@'%';
-flush privileges;
 ```
 
 여기까지 진행했다면, James서버가 정상적으로 실행될 것이다. 재실행 시켜보자
