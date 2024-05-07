@@ -86,35 +86,60 @@
 
    > Apache James 3.8에서 기본 계정은 `test`이며, 비밀번호는 `test`이다.
 
+   `유저 권한을 저장할 테이블 생성`
+
+   ```sql
+   use test;
+
+   create table IF NOT EXISTS User_roles
+   (
+      roles          tinyint check (roles between 0 and 1),
+      User_USER_NAME varchar(255) not null,
+      FOREIGN KEY (User_USER_NAME) REFERENCES JAMES_USER(USER_NAME)
+   );
+   ```
+
 # 3. Apache James 설치
 
 James 3.8.1 버전을 사용하여 jpa Tag를 사용하여 DB에 저장하는 방법을 사용한다.
 
-터미널에서 다음 명령어를 실행한다.
+1. Apache James Docker 이미지를 내려받아 실행한다.
 
-```shell
-docker pull apache/james:jpa-3.8.1
-docker run --detach --name james-jpa -p 143:143 -p 25:25 -p 4000:4000 -p 465:465 -p 587:587 -p 80:80 -p 8000:8000 -p 993:993 apache/james:jpa-3.8.1
-```
+   `터미널에서 다음 명령어를 실행한다.`
 
-아마 KeyStore 파일의 부재로 인해 서버가 바로 실행되지 않을 것이다.
+   ```shell
+   docker pull apache/james:jpa-3.8.1
+   docker run --detach --name james-jpa -p 143:143 -p 25:25 -p 4000:4000 -p 465:465 -p 587:587 -p 80:80 -p 8000:8000 -p 993:993 apache/james:jpa-3.8.1
+   ```
 
-따라서 KeyStore 파일을 생성하고 추가해야 한다.
+   KeyStore 파일의 부재로 인해 서버가 바로 실행되지 않을 것이다.
 
-## OpenSSL 키 생성
+   따라서 KeyStore 파일을 생성하고 추가해야 한다.
 
-```zsh
-openssl req -x509 -nodes -days 365 -newkey rsa:2048 -keyout key.pem -out cert.pem
-openssl pkcs12 -export -out keystore.pkcs12 -inkey key.pem -in cert.pem
-```
+2. OpenSSL 키 생성
 
-Apache James의 기본 비밀번호는 'james72laBalle'이다.
+   ```zsh
+   openssl req -x509 -nodes -days 365 -newkey rsa:2048 -keyout key.pem -out cert.pem
+   openssl pkcs12 -export -out keystore.pkcs12 -inkey key.pem -in cert.pem
+   ```
 
-KeyStore 파일을 James에 추가하기 위해서는 다음과 같이 실행한다.
+   > Apache James의 기본 인증키 비밀번호는 'james72laBalle'이다.
 
-```bash
-docker cp keystore.pkcs12 james-jpa:/root/conf/keystore
-```
+   <details>
+      <summary>openssl 이 설치되어 있지 않다면</summary>
+      openssl 이 설치되어 있지 않다면 chocolatey를 사용하여 설치한다.
+
+   ```powershell
+   choco install openssl
+   ```
+
+   </details>
+
+3. James 컨테이너에 KeyStore 파일을 복사한다.
+
+   ```shell
+   docker cp keystore.pkcs12 james-jpa:/root/conf/keystore
+   ```
 
 ## James Configuration 수정
 
