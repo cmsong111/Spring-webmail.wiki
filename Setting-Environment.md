@@ -204,7 +204,8 @@ James 3.8.1(JPA) 버전을 사용하여 사용하여 DB에 저장하는 방법�
 
 <details>
 <summary>기본 예제들로 사용하고 싶다면</summary>
-<a herf="https://github.com/cmsong111/Spring-webmail/tree/main/james_config">여기</a>에서 다운받아 업로드를 진행한다.
+
+[Project/james-config](https://github.com/cmsong111/Spring-webmail/tree/main/james_config) 에서 다운받아 업로드를 진행한다.
 
 아래 명령어를 통해 일괄 업로드를 진행한다.
 
