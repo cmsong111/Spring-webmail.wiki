@@ -52,8 +52,11 @@
 
 2. MariaDB 컨테이너 세팅
 
-   James용 계정 및 데이터베이스를 생성하기 위해 컨테이너의 bash를 실행한다.
-   컨테이너 -> Exec 선택
+   James용 계정 및 데이터베이스를 생성하기 위해 **컨테이너의 bash**를 실행한다.
+
+   _MariaDB의 설정의 경우 컨테이너의 bash를 실행하여 진행한다._
+
+   컨테이너 -> Exec 선택 (예시사진 참고)
 
    ![](./docker_mariadb_exec.png)
 
@@ -69,7 +72,7 @@
 
    계속해서 MariaDB 컨테이너 내부에서 mysql 명령어를 사용하여 계정과 데이터베이스를 생성한다.
 
-   `로그인`
+   `Maria DB 로그인`
 
    ```bash
    mysql -u root -p
@@ -101,7 +104,7 @@
 
 # 3. Apache James 설치
 
-James 3.8.1 버전을 사용하여 jpa Tag를 사용하여 DB에 저장하는 방법을 사용한다.
+James 3.8.1(JPA) 버전을 사용하여 사용하여 DB에 저장하는 방법을 사용한다.
 
 1. Apache James Docker 이미지를 내려받아 실행한다.
 
@@ -135,50 +138,87 @@ James 3.8.1 버전을 사용하여 jpa Tag를 사용하여 DB에 저장하는 �
 
    </details>
 
-3. James 컨테이너에 KeyStore 파일을 복사한다.
+   키 생성 후James 컨테이너에 KeyStore 파일을 복사한다.
 
    ```shell
    docker cp keystore.pkcs12 james-jpa:/root/conf/keystore
    ```
 
-## James Configuration 수정
+3. James database.properties 수정
 
-### James database.properties 수정
+   Apache James는 Docker 환경에서 실행될 때 host.docker.internal을 사용하여 호스트의 IP를 참조한다.
 
-Apache James는 Docker 환경에서 실행될 때 host.docker.internal을 사용하여 호스트의 IP를 참조한다.
+   ```properties
+   database.driverClassName=org.mariadb.jdbc.Driver
+   database.url=jdbc:mariadb://host.docker.internal:3306/test
+   database.username=test
+   database.password=test
+   openjpa.streaming=true
+   ```
 
-```properties
-database.driverClassName=org.mariadb.jdbc.Driver
-database.url=jdbc:mariadb://host.docker.internal:3306/test
-database.username=test
-database.password=test
-openjpa.streaming=true
-```
+4. Users Repository 수정
 
-### Users Repository 수정
+   Springboot Security에서 사용하는 PasswordEncoder를 사용하기 위해 UsersRepository.xml을 수정한다.
 
-Springboot Security에서 사용하는 PasswordEncoder를 사용하기 위해 UsersRepository.xml을 수정한다.
+   ```xml
+   <usersrepository name="LocalUsers">
+      <algorithm>NONE</algorithm>
+      <enableVirtualHosting>false</enableVirtualHosting>
+      <enableForwarding>false</enableForwarding>
+   </usersrepository>
+   ```
 
-```xml
-<usersrepository name="LocalUsers">
-    <algorithm>NONE</algorithm>
-    <enableVirtualHosting>false</enableVirtualHosting>
-    <enableForwarding>false</enableForwarding>
-</usersrepository>
-```
+5. STMP Server 수정
 
-### STMP Server 수정
+   Apache James가 Docker 환경에서 실행되며 IP가 172.17.X.X로 할당되므로 authorizedAddresses를 수정한다.
 
-Apache James가 Docker 환경에서 실행되며 IP가 172.17.X.X로 할당되므로 authorizedAddresses를 수정한다.
+   ```xml
+   <!-- <authorizedAddresses>127.0.0.0/8</authorizedAddresses> -->
+   <authorizedAddresses>127.0.0.0/8, 172.17.0.0/16</authorizedAddresses>
+   ```
 
-```xml
-<!-- <authorizedAddresses>127.0.0.0/8</authorizedAddresses> -->
-<authorizedAddresses>127.0.0.0/8, 172.17.0.0/16</authorizedAddresses>
-```
+6. IAMP 설정
+
+   IMAP 로그인에 필요한 평문 로그인 방식을 허용 한다
+
+   ```xml
+   <auth>
+      <plainAuthEnabled>true</plainAuthEnabled>
+   </auth>
+   ```
+
+7. Mail Container 수정
+
+   내가 보낸 메일을 받은메일함에 저장하기 위해 mailcontainer.xml을 수정한다.
+
+   아래 설정의 경우 Sent 폴더에 저장하며, 프로세스를 계속하기 위해 false 를 설정한다.
+
+   ```xml
+   <mailet match="SenderIsLocal" class="ToSenderFolder">
+   <folder>Sent</folder>
+   <consume>false</consume>
+   </mailet>
+   ```
 
 여기까지 진행했다면, James서버가 정상적으로 실행될 것이다. 재실행 시켜보자
 
-# Springboot
+<details>
+<summary>기본 예제들로 사용하고 싶다면</summary>
+<a herf="https://github.com/cmsong111/Spring-webmail/tree/main/james_config">여기</a>에서 다운받아 업로드를 진행한다.
+
+아래 명령어를 통해 일괄 업로드를 진행한다.
+
+```bash
+docker cp james-database.properties james-jpa:/root/conf/james-database.properties
+docker cp usersrepository.xml james-jpa:/root/conf/usersrepository.xml
+docker cp smtpserver.xml james-jpa:/root/conf/smtpserver.xml
+docker cp mailetcontainer.xml james-jpa:/root/conf/mailetcontainer.xml
+docker cp imapserver.xml james-jpa:/root/conf/imapserver.xml
+```
+
+</details>
+
+# Spring Boot Web Application 실행
 
 ```bash
 git clone https://github.com/cmsong111/Spring-webmail.git && cd Spring-webmail
@@ -189,27 +229,3 @@ git clone https://github.com/cmsong111/Spring-webmail.git && cd Spring-webmail
 위 방법대로 설치를 진행했다면 수정할 필요가 없으며 다른 방법으로 설치했다면 다음과 같이 수정한다.
 
 적절히 수정하여 사용한다.
-
-## Admin 계정 생성
-
-처음 실행 시에는 Admin 계정이 없으므로 Admin 계정을 생성해야 한다.
-
-application.yaml 파일의 33번째 줄인 spring.sql.init.mode 옵션을 always로 변경하고 실행한다.
-
-```yaml
-spring:
-  sql:
-    init:
-      mode: always
-```
-
-그러고 나서 실행하면 Admin 계정이 생성된다.
-
-실행이 완료되면 다시 spring.sql.init.mode 옵션을 never로 변경한다.
-
-```yaml
-spring:
-  sql:
-    init:
-      mode: never
-```
