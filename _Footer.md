@@ -1,0 +1,1 @@
+Copyright © 2024 동의대학교 객체지향설계 유지보수 팀. All rights reserved.
